@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>逗蚂蚁 · 绝地逃生版</title>
+<style>
+  :root {
+    --sugar: #d88a3a;
+    --red: #d84a3a;
+    --glue: #5ba4cf;
+    --bg: #fbf3e2;
+    --panel-bg: rgba(255,252,245,.92);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(circle at 50% 40%, var(--bg), #e8d9bd 70%, #dcc9a6);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #4a3b2a;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #c { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  /* 左侧悬浮菜单按钮 */
+  #side-menu-btn {
+    position: fixed; left: 16px; top: 50%; transform: translateY(-50%);
+    width: 50px; height: 50px; border-radius: 50%;
+    background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; z-index: 90;
+    border: 1px solid rgba(180,150,110,.35);
+    transition: transform 0.2s;
+  }
+  #side-menu-btn:active { transform: translateY(-50%) scale(0.9); }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: max(14px, env(safe-area-inset-top)); left: 76px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none;
+  }
+  .panel {
+    pointer-events: auto;
+    background: var(--panel-bg);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(180,150,110,.35);
+    border-radius: 16px;
+    padding: 12px 16px;
+    font-size: 13px; line-height: 1.5;
+    box-shadow: 0 4px 20px rgba(90,70,40,.12);
+    transition: opacity .3s;
+  }
+  .label { font-size: 11px; letter-spacing: .1em; opacity: .6; font-weight: 600; }
+  .inkbar {
+    width: 140px; height: 8px; border-radius: 8px;
+    background: rgba(74,59,42,.1); overflow: hidden; margin-top: 6px;
+  }
+  .inkfill {
+    height: 100%; width: 100%; border-radius: 8px;
+    background: var(--red); transition: width .1s, background-color .3s;
+  }
+  .inkfill.low { background: #d84a3a; }
+  
+  /* 设置面板 */
+  #settings { width: 220px; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  input[type="range"] { width: 100px; accent-color: var(--red); }
+  .toggle-btn {
+    cursor: pointer; padding: 4px 10px; border-radius: 8px;
+    background: rgba(74,59,42,.1); font-size: 12px; font-weight: 600;
+    transition: all .2s;
+  }
+  .toggle-btn.active { background: #4cc978; color: #fff; }
+  .hidden { display: none !important; }
+
+  /* 底部工具栏 (居中) */
+  #toolbar {
+    position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 12px; pointer-events: auto;
+    justify-content: center;
+  }
+  .ink-btn {
+    padding: 12px 20px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    border: 2px solid transparent; cursor: pointer;
+    background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.1);
+    transition: all .2s; display: flex; align-items: center; gap: 6px;
+  }
+  .ink-btn[data-type="red"] { color: var(--red); }
+  .ink-btn[data-type="red"].active { border-color: var(--red); background: #ffebeb; }
+  .ink-btn[data-type="sugar"] { color: var(--sugar); }
+  .ink-btn[data-type="sugar"].active { border-color: var(--sugar); background: #fff4e6; }
+  .ink-btn[data-type="glue"] { color: var(--glue); }
+  .ink-btn[data-type="glue"].active { border-color: var(--glue); background: #eef7fc; }
+  .ink-btn[data-type="eraser"] { color: #777; }
+  .ink-btn[data-type="eraser"].active { border-color: #777; background: #f5f5f5; }
+
+  /* 开始按钮 */
+  #btn-start {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    padding: 16px 40px; border-radius: 999px; font-size: 20px; font-weight: 800;
+    background: #2f2a22; color: #fff; border: none; cursor: pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2); z-index: 50;
+    animation: pulse 2s infinite; display: none;
+  }
+  @keyframes pulse {
+    0% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.05); }
+    100% { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  /* 提示语 */
+  #hint {
+    position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,.6); color: #fff; padding: 8px 16px; border-radius: 20px;
+    font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .3s; z-index: 10;
+  }
+
+  /* 弹窗系统 */
+  .overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(40,30,15,.5); backdrop-filter: blur(4px); z-index: 100;
+  }
+  .overlay.show { display: flex; }
+  .card {
+    background: #fffdf8; border-radius: 24px; padding: 24px; width: 90%; max-width: 420px;
+    box-shadow: 0 20px 60px rgba(60,40,10,.3); animation: pop .3s cubic-bezier(.2,1.4,.5,1);
+    position: relative; max-height: 85vh; display: flex; flex-direction: column;
+    overscroll-behavior: contain;
+  }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .card h2 { font-size: 24px; margin-bottom: 12px; color: #2f2a22; text-align: center;}
+  .subtitle { font-size: 13px; opacity: .6; margin-bottom: 20px; line-height: 1.6; text-align: center;}
+  
+  /* 选关网格 */
+  .level-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px;
+  }
+  .level-btn {
+    aspect-ratio: 1; border-radius: 12px; border: 2px solid #e0d6c5;
+    background: #fff; font-size: 16px; font-weight: 700; color: #2f2a22;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .level-btn:hover:not(.locked) { border-color: #3a6fd8; color: #3a6fd8; background: #eef4ff; }
+  .level-btn.locked { background: #e8e3d9; color: #b5a999; border-color: #d6cebf; cursor: not-allowed; }
+
+  /* 成绩单 */
+  .score-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #eee; font-size: 14px;}
+  .score-row:last-child { border-bottom: none; }
+  .big-score { font-size: 36px; font-weight: 800; color: #d84a3a; margin: 10px 0; text-align: center;}
+  
+  /* 排行榜 */
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-shrink: 0; }
+  .tab { flex: 1; text-align: center; padding: 8px; border-radius: 8px; background: #f0ebe1; cursor: pointer; font-weight: 600; font-size: 13px;}
+  .tab.active { background: #2f2a22; color: #fff; }
+  
+  /* 排行榜滚动容器 */
+  .rank-container {
+    flex-grow: 1; overflow-y: auto; margin-bottom: 16px;
+    border-radius: 8px; background: #fff;
+    padding: 4px 8px;
+    border: 1px solid #f0ebe1;
+  }
+  .rank-container::-webkit-scrollbar { width: 6px; }
+  .rank-container::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+  .rank-container::-webkit-scrollbar-track { background: #f5f0e6; }
+
+  .rank-list { list-style: none; font-size: 14px; text-align: left; }
+  .rank-list li { 
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 8px; border-bottom: 1px solid #f5f0e6; position: relative;
+  }
+  .rank-list li:last-child { border-bottom: none; }
+  .rank-list li:nth-child(1) .rank-num { color: #d4af37; font-weight: bold; }
+  .rank-list li:nth-child(2) .rank-num { color: #a9a9a9; font-weight: bold; }
+  .rank-list li:nth-child(3) .rank-num { color: #cd7f32; font-weight: bold; }
+  
+  .my-rank-row {
+    border: 2px solid #3a6fd8 !important;
+    border-radius: 8px;
+    background: rgba(58, 111, 216, 0.05);
+    margin: 4px 0;
+  }
+  .my-label {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-size: 12px; font-weight: 800; color: rgba(58, 111, 216, 0.35);
+    pointer-events: none; letter-spacing: 2px;
+  }
+
+  .btn-main {
+    width: 100%; padding: 14px; border: 0; border-radius: 14px;
+    background: #2f2a22; color: #fff; font-size: 16px; font-weight: 600;
+    cursor: pointer; margin-top: 8px; transition: transform .1s; flex-shrink: 0;
+  }
+  .btn-main:active { transform: scale(.98); }
+  .btn-sec { background: transparent; color: #4a3b2a; border: 2px solid #e0d6c5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="side-menu-btn">≡</div>
+
+<div id="hud" class="hidden">
+  <div class="panel">
+    <div class="label" id="level-display">关卡 1</div>
+    <div class="label" style="margin-top:8px;">剩余墨水</div>
+    <div class="inkbar"><div class="inkfill" id="inkfill"></div></div>
+    <div style="display:flex; justify-content:space-between; margin-top:6px;">
+      <span id="inktext" style="font-size:12px; font-weight:600;">3000</span>
+      <span id="time" style="font-size:12px; font-weight:600;">0.0s</span>
+    </div>
+  </div>
+  
+  <div class="panel" id="settings">
+    <div id="classic-settings">
+      <div class="setting-row">
+        <span class="label">蚂蚁速度</span>
+        <input type="range" id="speed" min="50" max="200" value="94">
+      </div>
+      <div class="setting-row">
+        <span class="label">转向灵敏</span>
+        <input type="range" id="sens" min="1" max="10" value="5">
+      </div>
+    </div>
+    <div class="setting-row" style="margin-top:10px;">
+      <span class="label" style="cursor:help" title="开启后蚂蚁会犹豫，分数x1.2">真实犹豫</span>
+      <div class="toggle-btn" id="realistic">OFF</div>
+    </div>
+    <div style="text-align:right; margin-top:12px;">
+       <a href="#" id="view-rank" style="font-size:12px; color:#3a6fd8; text-decoration:none;">排行榜 🏆</a>
+    </div>
+  </div>
+</div>
+
+<!-- 工具栏居中 -->
+<div id="toolbar" class="hidden">
+  <button class="ink-btn active" data-type="red">🚫 红墨</button>
+  <button class="ink-btn" data-type="sugar">🍯 糖水</button>
+  <button class="ink-btn" data-type="glue">💧 胶水</button>
+  <button class="ink-btn" data-type="eraser">🧽 橡皮</button>
+</div>
+
+<div id="hint">准备开始...</div>
+<button id="btn-start">🐜 开始爬行</button>
+
+<div class="overlay" id="menu-modal">
+  <div class="card">
+    <h2>选择游戏模式</h2>
+    <button class="btn-main" id="btn-classic">🕹️ 经典模式</button>
+    <div style="margin-top:24px; margin-bottom:12px; font-weight:600; font-size:14px; text-align:center;">🏆 闯关模式 (选择已解锁关卡)</div>
+    <div class="level-grid" id="level-grid"></div>
+    <button class="btn-main btn-sec" id="btn-view-rank-menu">查看排行榜</button>
+    <button class="btn-main btn-sec" style="margin-top:8px;" id="btn-close-menu">返回游戏</button>
+  </div>
+</div>
+
+<div class="overlay" id="result-modal">
+  <div class="card">
+    <h2 id="res-title">🎉 蚂蚁抵达终点！</h2>
+    <div class="big-score" id="res-score">0</div>
+    <div style="text-align:center; font-size:12px; opacity:.6; margin-bottom:16px;" id="res-score-label">综合得分</div>
+    
+    <div class="score-row"><span>本局表现</span> <b id="res-level">-</b></div>
+    <div class="score-row"><span>用时</span> <b id="res-time">0s</b></div>
+    <div class="score-row"><span>剩余墨水</span> <b id="res-base">0</b></div>
+    <div class="score-row"><span>糖水扣分</span> <b style="color:var(--sugar)">-<span id="res-sugar">0</span></b></div>
+    <div class="score-row" id="row-glue" style="color:var(--glue);"><span>胶水超额扣分</span> <b>-<span id="res-glue">0</span></b></div>
+    <div class="score-row"><span>真实感加成</span> <b style="color:#4cc978" id="res-buff">x1.0</b></div>
+    <div class="score-row" id="row-total" style="color:#3a6fd8;"><span>闯关累计总分</span> <b id="res-total">0</b></div>
+    <div style="font-size:12px; color:#d84a3a; margin-top:8px; text-align:center; font-weight:600;" id="res-save-status"></div>
+
+    <button class="btn-main" id="btn-again">再来一局</button>
+    <button class="btn-main btn-sec" id="btn-to-menu">返回选关</button>
+  </div>
+</div>
+
+<div class="overlay" id="rank-modal">
+  <div class="card">
+    <h2>🏆 排行榜</h2>
+    <div class="tabs">
+      <div class="tab active" data-tab="time">经典用时</div>
+      <div class="tab" data-tab="score">经典综合</div>
+      <div class="tab" data-tab="challenge">闯关总分</div>
+    </div>
+    <div class="rank-container">
+      <ul class="rank-list" id="rank-list"></ul>
+    </div>
+    <button class="btn-main" id="btn-close-rank">关闭</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  let myId = localStorage.getItem('ant_player_id');
+  if (!myId) {
+    myId = 'player_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('ant_player_id', myId);
+  }
+  let maxUnlocked = parseInt(localStorage.getItem('ant_unlocked_level') || '1', 10);
+  let levelHighscores = JSON.parse(localStorage.getItem('ant_level_highscores') || '{}');
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+  
+  const hud = $('hud'), toolbar = $('toolbar'), btnStart = $('btn-start');
+  const inkFill = $('inkfill'), inkText = $('inktext'), timeEl = $('time'), levelDisplay = $('level-display');
+  const speedSlider = $('speed'), sensSlider = $('sens'), realisticBtn = $('realistic');
+  
+  const menuModal = $('menu-modal'), resultModal = $('result-modal'), rankModal = $('rank-modal');
+  const resTitle = $('res-title'), resScore = $('res-score'), resLevel = $('res-level'), resTime = $('res-time'), resBase = $('res-base'), resSugar = $('res-sugar'), resBuff = $('res-buff'), resGlue = $('res-glue');
+  const btnAgain = $('btn-again'), btnToMenu = $('btn-to-menu'), resScoreLabel = $('res-score-label');
+  const rowTotal = $('row-total'), resTotal = $('res-total'), resSaveStatus = $('res-save-status'), rowGlue = $('row-glue');
+  const hint = $('hint');
+
+  let W = 0, H = 0, DPR = 1;
+  const WORLD = 900, CX = WORLD / 2, CY = WORLD / 2, R = 376;
+  const ANT_R = 9, LINE_W = 11, INK_MAX = 3000, MAX_LEVEL = 10;
+  const GLUE_R = R / 6; // 胶水半径
+
+  let gameMode = 'classic';
+  let level = 1;
+  let antSpeed = 94, turnSens = 5, evapRate = 0.012;
+  let isRealistic = false;
+
+  let state = 'menu'; 
+  let ant = null, strokes = [], glues = [], cur = null, drawing = false;
+  let currentInkType = 'red'; 
+  let inkUsed = 0, sugarInkUsed = 0, glueCount = 0;
+  let elapsed = 0, lastT = 0, particles = [];
+  let goals = [];
+  const view = { scale: 1, ox: 0, oy: 0 };
+
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function normAngle(a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; }
+  function lerpAngle(a, b, t) { return normAngle(a + normAngle(b - a) * t); }
+  function closestOnSeg(px, py, ax, ay, bx, by) {
+    const abx = bx - ax, aby = by - ay;
+    const len2 = abx * abx + aby * aby;
+    let t = len2 > 0 ? ((px - ax) * abx + (py - ay) * aby) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + abx * t, qy = ay + aby * t;
+    return { dist: Math.hypot(px - qx, py - qy), qx, qy };
+  }
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    const s = Math.min(W / WORLD, H / WORLD) * 0.94;
+    view.scale = s; view.ox = (W - WORLD * s) / 2; view.oy = (H - WORLD * s) / 2;
+  }
+  window.addEventListener('resize', resize);
+
+  function toWorld(e) {
+    return { x: (e.clientX - view.ox) / view.scale, y: (e.clientY - view.oy) / view.scale };
+  }
+
+  function renderLevelGrid() {
+    const grid = $('level-grid');
+    grid.innerHTML = '';
+    for (let i = 1; i <= MAX_LEVEL; i++) {
+      const btn = document.createElement('div');
+      btn.className = 'level-btn' + (i > maxUnlocked ? ' locked' : '');
+      btn.textContent = i;
+      if (i <= maxUnlocked) {
+        btn.onclick = () => { menuModal.classList.remove('show'); startGame('challenge', i); };
+      }
+      grid.appendChild(btn);
+    }
+  }
+
+  $('side-menu-btn').addEventListener('click', () => {
+    if (state === 'playing' || state === 'ready') {
+      if(confirm('游戏正在进行，确定要退出并返回选关吗？')) {
+         state = 'menu';
+         renderLevelGrid();
+         menuModal.classList.add('show');
+         hud.classList.add('hidden');
+         toolbar.classList.add('hidden');
+         btnStart.style.display = 'none';
+      }
+    } else {
+      renderLevelGrid();
+      menuModal.classList.add('show');
+    }
+  });
+
+  $('btn-close-menu').addEventListener('click', () => menuModal.classList.remove('show'));
+
+  function setupLevel() {
+    strokes = []; glues = []; particles = []; cur = null; drawing = false;
+    inkUsed = 0; sugarInkUsed = 0; glueCount = 0; elapsed = 0;
+    
+    ant = {
+      x: CX, y: CY, a: rand(0, TAU), r: ANT_R,
+      targetA: 0, cool: 0, hesitateTimer: 0, turnTimer: rand(0.6, 1.6)
+    };
+    ant.targetA = ant.a;
+
+    let baseSpeed = 94, baseSens = 5, baseEvap = 0.012;
+    goals = [];
+
+    if (gameMode === 'classic') {
+      antSpeed = Number(speedSlider.value);
+      turnSens = Number(sensSlider.value);
+      evapRate = baseEvap;
+      goals.push({ c: -Math.PI / 2 + rand(-0.85, 0.85), half: 0.30 });
+      levelDisplay.textContent = '经典模式';
+    } else {
+      antSpeed = baseSpeed + level * 12;
+      turnSens = baseSens + level * 0.6;
+      evapRate = baseEvap + level * 0.005;
+      
+      const numShards = level; 
+      const totalAngle = 0.6;
+      const halfPerShard = (totalAngle / numShards) / 2;
+      const gap = TAU / numShards;
+      for (let i = 0; i < numShards; i++) {
+        let c = i * gap + rand(-0.4, 0.4) * (gap - halfPerShard*2);
+        goals.push({ c: normAngle(c), half: halfPerShard });
+      }
+      levelDisplay.textContent = `第 ${level} 关`;
+    }
+    
+    state = 'ready';
+    menuModal.classList.remove('show');
+    resultModal.classList.remove('show');
+    hud.classList.remove('hidden');
+    toolbar.classList.remove('hidden');
+    btnStart.style.display = 'block';
+    // 重置选中红墨
+    document.querySelector('.ink-btn[data-type="red"]').click();
+    syncHUD();
+  }
+
+  function startGame(mode, targetLevel = 1) {
+    gameMode = mode;
+    level = targetLevel;
+    if (gameMode === 'classic') {
+      $('classic-settings').classList.remove('hidden');
+    } else {
+      $('classic-settings').classList.add('hidden');
+    }
+    setupLevel();
+  }
+
+  btnStart.addEventListener('click', () => {
+    btnStart.style.display = 'none';
+    state = 'playing';
+    lastT = performance.now();
+  });
+
+  function gameOver(isWin, reason = '') {
+    if (state !== 'playing') return;
+    state = isWin ? 'win' : 'lose';
+    drawing = false;
+    hud.classList.add('hidden');
+    toolbar.classList.add('hidden');
+    btnStart.style.display = 'none';
+    hint.style.opacity = '0';
+
+    if (isWin) {
+      burst(ant.x, ant.y, '#4cc978');
+      resTitle.textContent = gameMode === 'challenge' && level === MAX_LEVEL ? '🏆 通关大吉！' : '🎉 蚂蚁抵达终点！';
+      resTitle.style.color = '#2f2a22';
+    } else {
+      burst(ant.x, ant.y, '#d84a3a');
+      resTitle.textContent = `💥 ${reason}`;
+      resTitle.style.color = '#d84a3a';
+    }
+
+    // 计算基础分数
+    let thisScore = 0;
+    const baseInk = INK_MAX - inkUsed;
+    const timeDecay = Math.max(0.1, 1 - (elapsed / 90)); 
+    
+    // 胶水扣分：第一次免费，之后每次扣300
+    const gluePenalty = Math.max(0, glueCount - 1) * 300;
+    
+    const baseScore = Math.floor(baseInk * timeDecay) - Math.floor(sugarInkUsed) - gluePenalty;
+    thisScore = Math.max(0, Math.floor(baseScore * (isRealistic ? 1.2 : 1.0)));
+
+    resScore.textContent = thisScore;
+    resScoreLabel.textContent = gameMode === 'classic' ? '本局综合得分' : '本局得分';
+    resLevel.textContent = gameMode === 'classic' ? '经典' : `第 ${level} 关`;
+    resTime.textContent = elapsed.toFixed(1) + 's';
+    resBase.textContent = Math.floor(baseInk);
+    resSugar.textContent = Math.floor(sugarInkUsed);
+    resGlue.textContent = gluePenalty;
+    resBuff.textContent = 'x' + (isRealistic ? '1.2' : '1.0');
+    
+    rowGlue.style.display = gluePenalty > 0 ? 'flex' : 'none';
+    rowTotal.style.display = 'none';
+    resSaveStatus.textContent = '';
+
+    if (gameMode === 'classic') {
+      if (isWin) {
+        resSaveStatus.textContent = '✅ 成绩已计入排行榜';
+        saveClassicRank(thisScore);
+      } else {
+        resSaveStatus.textContent = '❌ 挑战失败，本局成绩不计入排行榜';
+      }
+    } else {
+      if (isWin) {
+        if (!levelHighscores[level] || thisScore > levelHighscores[level]) {
+          levelHighscores[level] = thisScore;
+          localStorage.setItem('ant_level_highscores', JSON.stringify(levelHighscores));
+        }
+        if (level === maxUnlocked && level < MAX_LEVEL) {
+          maxUnlocked++;
+          localStorage.setItem('ant_unlocked_level', maxUnlocked.toString());
+        }
+        let total = 0;
+        for (let i = 1; i <= level; i++) total += (levelHighscores[i] || 0);
+        rowTotal.style.display = 'flex';
+        resTotal.textContent = total;
+        saveChallengeRank(level, total);
+        resSaveStatus.textContent = '✅ 本关成绩已计入排行榜';
+      } else {
+        rowTotal.style.display = 'none';
+        resSaveStatus.textContent = '❌ 挑战失败，本局成绩及历史总分不受影响';
+      }
+    }
+
+    if (isWin && gameMode === 'challenge' && level < MAX_LEVEL) {
+      btnAgain.textContent = '进入下一关 ➔';
+      btnAgain.onclick = () => { level++; setupLevel(); };
+    } else {
+      btnAgain.textContent = '重新开始';
+      btnAgain.onclick = () => startGame(gameMode, level);
+    }
+
+    setTimeout(() => resultModal.classList.add('show'), 600);
+  }
+
+  function burst(x, y, color) {
+    for (let i = 0; i < 40; i++) {
+      const a = rand(0, TAU), sp = rand(50, 300);
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, r: rand(2, 6), c: Math.random() < 0.3 ? '#ffd166' : color
+      });
+    }
+  }
+
+  function onDown(e) {
+    if (state !== 'playing') return;
+    
+    const p = toWorld(e);
+    if (Math.hypot(p.x - CX, p.y - CY) > R - 6) return;
+
+    // 橡皮擦：按下就开始擦
+    if (currentInkType === 'eraser') {
+      drawing = true;
+      cur = { isEraser: true, lastP: p };
+      eraseAt(p.x, p.y);
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+
+    // 胶水放置逻辑
+    if (currentInkType === 'glue') {
+      const spatters = [];
+      for(let i=0; i<8; i++) {
+        const a = rand(0, TAU);
+        const d = rand(GLUE_R * 0.8, GLUE_R * 1.3);
+        spatters.push({ x: Math.cos(a)*d, y: Math.sin(a)*d, r: rand(4, 12) });
+      }
+      glues.push({ x: p.x, y: p.y, spatters });
+      glueCount++;
+      
+      // 自动切回红墨
+      document.querySelector('.ink-btn[data-type="red"]').click();
+      return;
+    }
+
+    if (inkUsed >= INK_MAX - 1) return;
+
+    drawing = true;
+    cur = { pts: [p], type: currentInkType, flash: 0, life: 1.0 };
+    strokes.push(cur);
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+
+  function onMove(e) {
+    if (!drawing || !cur || state !== 'playing') return;
+    const p = toWorld(e);
+    if (Math.hypot(p.x - CX, p.y - CY) > R - 6) return;
+
+    // 橡皮擦拖动擦除
+    if (cur.isEraser) {
+      const last = cur.lastP;
+      const seg = Math.hypot(p.x - last.x, p.y - last.y);
+      if (seg < 3) return;
+      // 在起点和当前点之间插值，避免跳着擦
+      const steps = Math.max(1, Math.ceil(seg / 8));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        eraseAt(last.x + (p.x - last.x) * t, last.y + (p.y - last.y) * t);
+      }
+      cur.lastP = p;
+      return;
+    }
+
+    const last = cur.pts[cur.pts.length - 1];
+    const seg = Math.hypot(p.x - last.x, p.y - last.y);
+    if (seg < 2.5) return;
+
+    const remain = INK_MAX - inkUsed;
+    if (remain <= 0) return;
+
+    let d = seg;
+    if (seg > remain) {
+      const k = remain / seg;
+      p.x = last.x + (p.x - last.x) * k;
+      p.y = last.y + (p.y - last.y) * k;
+      d = remain;
+      drawing = false; cur = null;
+    }
+    
+    cur.pts.push(p);
+    inkUsed += d;
+    if (cur.type === 'sugar') sugarInkUsed += d;
+
+    if (inkUsed >= INK_MAX) gameOver(false, '墨水耗尽！');
+  }
+
+  function onUp() { drawing = false; cur = null; }
+
+  // 橡皮擦：沿笔画擦除墨迹，回收墨水
+  function eraseAt(px, py) {
+    const ERASE_R = LINE_W + 6;
+    let totalReclaimed = 0;
+    for (let si = strokes.length - 1; si >= 0; si--) {
+      const s = strokes[si];
+      if (s.pts.length < 2) continue;
+      let remaining = [];
+      let segPts = [s.pts[0]];
+      for (let i = 0; i < s.pts.length - 1; i++) {
+        const A = s.pts[i], B = s.pts[i + 1];
+        const q = closestOnSeg(px, py, A.x, A.y, B.x, B.y);
+        const segLen = Math.hypot(B.x - A.x, B.y - A.y);
+        if (q.dist <= ERASE_R) {
+          // 当前线段被擦除：先把这段长度回收
+          totalReclaimed += segLen * s.life;
+          if (segPts.length >= 2) remaining.push({ pts: segPts.slice(), type: s.type, flash: 0, life: s.life });
+          segPts = [B];
+        } else {
+          segPts.push(B);
+        }
+      }
+      if (segPts.length >= 2) remaining.push({ pts: segPts.slice(), type: s.type, flash: 0, life: s.life });
+      // 被完全擦掉的话，回收整个 stroke 的墨水量
+      if (remaining.length === 0) {
+        let fullLen = 0;
+        for (let i = 0; i < s.pts.length - 1; i++) {
+          fullLen += Math.hypot(s.pts[i + 1].x - s.pts[i].x, s.pts[i + 1].y - s.pts[i].y);
+        }
+        totalReclaimed = Math.max(totalReclaimed, fullLen * s.life);
+        strokes.splice(si, 1);
+      } else {
+        strokes.splice(si, 1, ...remaining);
+      }
+    }
+    if (totalReclaimed > 0) {
+      inkUsed = Math.max(0, inkUsed - totalReclaimed);
+    }
+  }
+
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('pointerleave', onUp);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  realisticBtn.addEventListener('click', () => {
+    isRealistic = !isRealistic;
+    realisticBtn.textContent = isRealistic ? 'ON' : 'OFF';
+    realisticBtn.classList.toggle('active', isRealistic);
+  });
+
+  toolbar.addEventListener('click', e => {
+    const btn = e.target.closest('.ink-btn');
+    if (!btn) return;
+    currentInkType = btn.dataset.type;
+    document.querySelectorAll('.ink-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    
+    const colors = { red: '#d84a3a', sugar: '#d88a3a', glue: '#5ba4cf', eraser: '#777' };
+    inkFill.style.backgroundColor = colors[currentInkType] || '#d84a3a';
+    
+    if (currentInkType === 'glue') {
+      hint.textContent = '点击圆盘泼洒胶水减速';
+      hint.style.opacity = '1';
+    } else if (currentInkType === 'eraser') {
+      hint.textContent = '按住拖动擦除墨迹，墨水可回收';
+      hint.style.opacity = '1';
+    } else {
+      hint.style.opacity = '0';
+    }
+  });
+
+  $('btn-classic').addEventListener('click', () => startGame('classic'));
+  $('btn-to-menu').addEventListener('click', () => {
+    resultModal.classList.remove('show');
+    renderLevelGrid();
+    menuModal.classList.add('show');
+    state = 'menu';
+  });
+  $('btn-close-rank').addEventListener('click', () => rankModal.classList.remove('show'));
+  
+  const openRank = (e) => {
+    if(e) e.preventDefault();
+    rankModal.classList.add('show');
+    renderRanking('time');
+  };
+  $('view-rank').addEventListener('click', openRank);
+  $('btn-view-rank-menu').addEventListener('click', openRank);
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      renderRanking(tab.dataset.tab);
+    });
+  });
+
+  // 排行榜
+  function saveClassicRank(score) {
+    let tBoard = JSON.parse(localStorage.getItem('ant_rank_time') || '[]');
+    let sBoard = JSON.parse(localStorage.getItem('ant_rank_score') || '[]');
+    const record = { id: myId, time: elapsed, score, date: new Date().toLocaleDateString() };
+    tBoard.push(record); sBoard.push(record);
+    tBoard.sort((a, b) => a.time - b.time);
+    sBoard.sort((a, b) => b.score - a.score);
+    localStorage.setItem('ant_rank_time', JSON.stringify(tBoard.slice(0, 50)));
+    localStorage.setItem('ant_rank_score', JSON.stringify(sBoard.slice(0, 50)));
+  }
+
+  function saveChallengeRank(reachLevel, totalScore) {
+    let cBoard = JSON.parse(localStorage.getItem('ant_rank_challenge') || '[]');
+    const myIndex = cBoard.findIndex(item => item.id === myId);
+    const newRecord = { id: myId, level: reachLevel, score: totalScore, date: new Date().toLocaleDateString() };
+    if (myIndex !== -1) {
+      if (newRecord.score > cBoard[myIndex].score) cBoard[myIndex] = newRecord;
+    } else {
+      cBoard.push(newRecord);
+    }
+    cBoard.sort((a, b) => b.score - a.score || b.level - a.level);
+    localStorage.setItem('ant_rank_challenge', JSON.stringify(cBoard.slice(0, 50)));
+  }
+
+  function generateRankRow(item, rank, type) {
+    const isMine = item.id === myId;
+    let html = `<li class="${isMine ? 'my-rank-row' : ''}">`;
+    if (type === 'time') {
+      html += `<div><span class="rank-num">#${rank}</span> ${item.time.toFixed(1)}s</div><div style="opacity:.6;font-size:12px">${item.score}分</div>`;
+    } else if (type === 'score') {
+      html += `<div><span class="rank-num">#${rank}</span> ${item.score}分</div><div style="opacity:.6;font-size:12px">${item.time.toFixed(1)}s</div>`;
+    } else {
+      html += `<div><span class="rank-num">#${rank}</span> 已到第 ${item.level} 关</div><div style="opacity:.6;font-size:12px">${item.score}分</div>`;
+    }
+    if (isMine) html += '<span class="my-label">这是您的记录</span>';
+    html += '</li>';
+    return html;
+  }
+
+  function renderRanking(type) {
+    const listEl = $('rank-list');
+    let data = [];
+    if (type === 'time') data = JSON.parse(localStorage.getItem('ant_rank_time') || '[]');
+    else if (type === 'score') data = JSON.parse(localStorage.getItem('ant_rank_score') || '[]');
+    else data = JSON.parse(localStorage.getItem('ant_rank_challenge') || '[]');
+
+    if (data.length === 0) {
+      listEl.innerHTML = '<li style="justify-content:center;opacity:.5;">暂无记录</li>';
+      return;
+    }
+    
+    const top50 = data.slice(0, 50);
+    let html = '', isMineInList = false;
+    top50.forEach((item, i) => {
+      if (item.id === myId) isMineInList = true;
+      html += generateRankRow(item, i + 1, type);
+    });
+    if (!isMineInList) {
+      html += `<li style="margin-top: 12px; border-top: 2px dashed #e0d6c5; padding-top: 12px; justify-content:center; opacity:0.6; font-weight:600; color:#d84a3a;">未上榜 (未能挤进前50名)</li>`;
+    }
+    listEl.innerHTML = html;
+  }
+
+  // 核心更新
+  function update(dt) {
+    if (state !== 'playing') return;
+    elapsed += dt;
+    ant.cool = Math.max(0, ant.cool - dt);
+
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      strokes[i].life -= evapRate * dt;
+      if (strokes[i].life <= 0) strokes.splice(i, 1);
+    }
+
+    // 判断是否在胶水内
+    let inGlue = false;
+    for (const g of glues) {
+      if (Math.hypot(ant.x - g.x, ant.y - g.y) < GLUE_R + ant.r) {
+        inGlue = true; break;
+      }
+    }
+
+    // 应用迟缓效果
+    let curSpeed = antSpeed;
+    let curSens = turnSens;
+
+    if (inGlue) {
+      curSpeed *= 0.25; // 速度降至25%
+      curSens *= 0.1;   // 灵敏度极低
+      // 胶水内打滑
+      ant.a += rand(-0.5, 0.5) * dt;
+    }
+
+    ant.turnTimer -= dt;
+    if (ant.turnTimer <= 0 && ant.hesitateTimer <= 0) {
+      ant.targetA = normAngle(ant.targetA + rand(-0.5, 0.5) * (curSens / 5));
+      ant.turnTimer = rand(0.8, 2.0) * (6 - curSens) / 5; 
+    }
+    
+    // 插值转向 (胶水内反应极慢)
+    ant.a = lerpAngle(ant.a, ant.targetA, dt * (inGlue ? 0.8 : 5));
+
+    if (isRealistic && ant.hesitateTimer <= 0 && Math.random() < dt * 0.3) {
+      ant.hesitateTimer = rand(0.3, 0.8);
+    }
+    if (ant.hesitateTimer > 0) {
+      ant.hesitateTimer -= dt;
+    } else {
+      ant.x += Math.cos(ant.a) * curSpeed * dt;
+      ant.y += Math.sin(ant.a) * curSpeed * dt;
+    }
+
+    inkEffect(dt);
+
+    const dx = ant.x - CX, dy = ant.y - CY;
+    const d = Math.hypot(dx, dy);
+    if (d > R - ant.r) {
+      const ang = Math.atan2(dy, dx);
+      let inGoal = false;
+      for (const g of goals) {
+        if (Math.abs(normAngle(ang - g.c)) <= g.half) { inGoal = true; break; }
+      }
+      if (inGoal) {
+        ant.x = CX + Math.cos(ang) * R;
+        ant.y = CY + Math.sin(ang) * R;
+        gameOver(true);
+      } else {
+        gameOver(false, '蚂蚁掉下去了！');
+      }
+    }
+
+    for (const s of strokes) if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 3);
+  }
+
+  function inkEffect(dt) {
+    if (ant.cool > 0) return;
+    let hit = null;
+    for (let si = 0; si < strokes.length; si++) {
+      const s = strokes[si];
+      if (s.pts.length < 2) continue;
+      for (let i = 0; i < s.pts.length - 1; i++) {
+        const A = s.pts[i], B = s.pts[i + 1];
+        const q = closestOnSeg(ant.x, ant.y, A.x, A.y, B.x, B.y);
+        if (q.dist <= ant.r + LINE_W * 0.5) {
+          if (!hit || q.dist < hit.dist) {
+            hit = { ...q, ax: A.x, ay: A.y, bx: B.x, by: B.y, si, type: s.type };
+          }
+        }
+      }
+    }
+    if (!hit) return;
+    strokes[hit.si].flash = 1;
+    if (hit.type === 'red') {
+      ant.hesitateTimer = 0.3;
+      const escapeAngle = Math.atan2(ant.y - hit.qy, ant.x - hit.qx);
+      ant.targetA = normAngle(escapeAngle + rand(-0.3, 0.3));
+      ant.cool = 0.35;
+    } else {
+      const dx = hit.bx - hit.ax, dy = hit.by - hit.ay;
+      let diff = normAngle(Math.atan2(dy, dx) - ant.targetA);
+      if (Math.abs(diff) > Math.PI * 0.5) diff = Math.sign(diff || 1) * rand(1.2, 2.0);
+      ant.targetA = normAngle(ant.targetA + diff * 0.8);
+      ant.cool = 0.12;
+    }
+  }
+
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(view.ox, view.oy);
+    ctx.scale(view.scale, view.scale);
+
+    drawBoard();
+    drawGlues();
+    drawStrokes();
+    if (ant && state !== 'menu') drawAnt();
+    drawParticles();
+
+    ctx.restore();
+  }
+
+  function drawBoard() {
+    ctx.beginPath(); ctx.arc(CX, CY, R, 0, TAU);
+    ctx.fillStyle = '#fdf8ec';
+    ctx.shadowColor = 'rgba(90,65,30,.28)'; ctx.shadowBlur = 46; ctx.shadowOffsetY = 14;
+    ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(190,160,115,.22)'; ctx.lineWidth = 2;
+    for (let i = 1; i <= 7; i++) {
+      ctx.beginPath(); ctx.arc(CX, CY, R * i / 8 + Math.sin(i) * 3, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(CX, CY, R - 4, 0, TAU);
+    ctx.strokeStyle = 'rgba(216,74,58,.35)'; ctx.lineWidth = 12; ctx.stroke();
+
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 420);
+    ctx.lineCap = 'round';
+    for (const g of goals) {
+      ctx.beginPath(); ctx.arc(CX, CY, R - 5, g.c - g.half, g.c + g.half);
+      ctx.strokeStyle = 'rgba(76,201,120,.25)'; ctx.lineWidth = 34 + pulse * 8; ctx.stroke();
+      ctx.strokeStyle = 'rgba(76,201,120,.9)'; ctx.lineWidth = 16; ctx.stroke();
+    }
+  }
+
+  function drawGlues() {
+    for (const g of glues) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      
+      ctx.beginPath();
+      ctx.arc(0, 0, GLUE_R, 0, TAU);
+      ctx.fillStyle = 'rgba(130, 200, 220, 0.45)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(100, 170, 200, 0.6)';
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(130, 200, 220, 0.45)';
+      for (let i = 0; i < g.spatters.length; i++) {
+        const sp = g.spatters[i];
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, TAU);
+        ctx.fill();
+      }
+      
+      ctx.beginPath();
+      ctx.arc(-GLUE_R*0.3, -GLUE_R*0.3, GLUE_R*0.2, 0, TAU);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawStrokes() {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const s of strokes) {
+      if (s.pts.length < 2) continue;
+      const alpha = Math.max(0, Math.min(1, s.life * 2));
+      ctx.beginPath();
+      ctx.moveTo(s.pts[0].x, s.pts[0].y);
+      for (let i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
+      const f = s.flash || 0;
+      let color = s.type === 'red' ? '216,74,58' : '216,138,58';
+      ctx.strokeStyle = `rgba(${color}, ${(0.15 + f * 0.25) * alpha})`;
+      ctx.lineWidth = LINE_W + 8; ctx.stroke();
+      ctx.strokeStyle = `rgba(${color}, ${(0.75 + f * 0.2) * alpha})`;
+      ctx.lineWidth = LINE_W; ctx.stroke();
+    }
+  }
+
+  function drawAnt() {
+    ctx.save();
+    ctx.translate(ant.x, ant.y);
+    let wobble = ant.hesitateTimer > 0 ? Math.sin(performance.now() / 30) * 4 : 0;
+    ctx.rotate(ant.a);
+    ctx.scale(1.5, 1.5);
+    const body = '#26221d';
+    ctx.fillStyle = body; ctx.strokeStyle = body; ctx.lineCap = 'round';
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 3; i++) {
+      const bx = -4.5 + i * 3.2;
+      ctx.beginPath(); ctx.moveTo(bx, -2.4); ctx.lineTo(bx - 2.6, -7.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx, 2.4);  ctx.lineTo(bx - 2.6, 7.2);  ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(6.2, -1.1); ctx.quadraticCurveTo(9.8, -4.6, 12.6 + wobble, -2.8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6.2, 1.1);  ctx.quadraticCurveTo(9.8, 4.6, 12.6 - wobble, 2.8);  ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-7.2, 0, 5.4, 3.9, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-1.6, 0, 3.2, 2.7, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(3.4, 0, 3.1, 2.9, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.4 + p.life * 0.6), 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.96; p.vy = p.vy * 0.96 + 320 * dt;
+      p.life -= dt * 1.5; 
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function syncHUD() {
+    const left = Math.max(0, INK_MAX - inkUsed);
+    inkFill.style.width = (left / INK_MAX * 100).toFixed(1) + '%';
+    inkFill.classList.toggle('low', left < INK_MAX * 0.25);
+    inkText.textContent = Math.floor(left);
+    timeEl.textContent = elapsed.toFixed(1) + 's';
+  }
+
+  let tick = 0;
+  function loop(t) {
+    const dt = Math.min((t - lastT) / 1000 || 0, 0.05);
+    lastT = t;
+    if (state === 'playing') {
+      update(dt);
+      if (++tick % 3 === 0) syncHUD();
+    }
+    updateParticles(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  renderLevelGrid();
+  menuModal.classList.add('show');
+  lastT = performance.now();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
